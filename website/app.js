@@ -24,7 +24,11 @@ const DEFAULT_PLANT_COLOR = "#4BA13B";
 // Specific colours by botanical genus
 const GENUS_COLORS = {
 
+  Betula: "#CACCF0",
   Platanus: "#5D9E4D",
+  Taxus: "#2A5026",
+  Castanea: "#7D4730",
+  Cedrus: "#526466",
   Prunus: "#B15695",
   Aesculus: "#A9C344",
   Styphnolobium: "#E6EF98",
