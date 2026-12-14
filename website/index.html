@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Carte botanique de l'Arboretum du Domaine départemental de la Vallée-aux-Loups.">
   <title>Arboretum de la Vallée-aux-Loups</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Alex+Brush&display=swap"
+    rel="stylesheet"
+  >
   <link
     href="https://unpkg.com/maplibre-gl@6.16.0/dist/maplibre-gl.css"
     rel="stylesheet"
@@ -120,6 +126,31 @@
 </section>
 
     <div id="map-error" class="map-error" role="alert" hidden></div>
+  <div id="welcome-overlay" class="welcome-overlay" hidden>
+    <section
+      class="welcome-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-title"
+      tabindex="-1"
+    >
+      <button
+        id="welcome-close"
+        class="welcome-close"
+        type="button"
+        aria-label="Fermer le message de bienvenue"
+      >
+        ×
+      </button>
+      <h1 id="welcome-title">
+        Explorez la collection botanique de l'Arboretum de la Vallée-aux-Loups
+      </h1>
+      <p id="welcome-countdown" class="welcome-countdown" role="timer">
+        Fermeture dans 7 s
+      </p>
+      <p class="welcome-caption"><em>Liriodendron tulipifera</em></p>
+    </section>
+  </div>
   <div id="about-overlay" class="about-overlay" hidden>
   <section
     class="about-panel"

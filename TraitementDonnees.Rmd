@@ -18,7 +18,7 @@ arboretum <- st_read("inventaire-botanique.geojson")
 
 ```{r}
 nrow(arboretum)
-st_geometry_type(arboretum)
+#st_geometry_type(arboretum)
 st_crs(arboretum)
 ```
 

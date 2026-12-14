@@ -629,6 +629,119 @@ body {
   display: none;
 }
 
+/* First-visit welcome */
+.welcome-overlay {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(17 28 18 / 48%);
+}
+
+.welcome-overlay[hidden] {
+  display: none;
+}
+
+.welcome-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(900px, calc(100vw - 40px), calc((100vh - 40px) * 1.736111));
+  aspect-ratio: 3000 / 1728;
+  overflow: hidden;
+  padding: 56px;
+  border: 1px solid #FDF981;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgb(9 26 12 / 27%), rgb(9 26 12 / 42%)),
+    url("./images/welcome.jpg") center / 100% 100% no-repeat;
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 8px 40px rgb(0 0 0 / 30%);
+}
+
+.welcome-panel h1 {
+  max-width: 760px;
+  margin: 0;
+  font-family: "Alex Brush", cursive;
+  font-size: clamp(2.5rem, 6.5vw, 5.5rem);
+  font-weight: 400;
+  line-height: 1.12;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 55%);
+}
+
+.welcome-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid #FDF981;
+  border-radius: 50%;
+  background: rgb(15 31 18 / 55%);
+  color: #fff;
+  font: inherit;
+  font-size: 0;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.welcome-close::before,
+.welcome-close::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  content: "";
+}
+
+.welcome-close::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.welcome-close::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.welcome-close:hover {
+  background: rgb(15 31 18 / 78%);
+}
+
+.welcome-close:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.welcome-countdown,
+.welcome-caption {
+  position: absolute;
+  bottom: 18px;
+  margin: 0;
+  font-size: 13px;
+  text-shadow: 0 1px 5px rgb(0 0 0 / 80%);
+}
+
+.welcome-countdown {
+  left: 22px;
+}
+
+.welcome-caption {
+  right: 22px;
+  font-size: 15px;
+}
+
 /* About content panel */
 .about-panel {
   width: min(760px, 100%);
@@ -701,6 +814,38 @@ body {
   /* Leave room for the About button above the horizontally scrollable filters. */
   .about-overlay {
     padding: 10px;
+  }
+
+  .welcome-panel {
+    width: min(calc(100vw - 24px), calc((100dvh - 24px) * 1.736111));
+    padding: 38px 24px;
+    border-radius: 11px;
+  }
+
+  .welcome-panel h1 {
+    font-size: clamp(2rem, 8vw, 3.5rem);
+  }
+
+  .welcome-close {
+    top: 9px;
+    right: 10px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .welcome-countdown,
+  .welcome-caption {
+    bottom: 11px;
+    font-size: 11px;
+  }
+
+  .welcome-countdown {
+    left: 13px;
+  }
+
+  .welcome-caption {
+    right: 13px;
+    font-size: 12px;
   }
 
   .about-panel {

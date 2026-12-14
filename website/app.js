@@ -60,6 +60,10 @@ const aboutOpenButton = document.querySelector("#about-open");
 const aboutOverlay = document.querySelector("#about-overlay");
 const aboutPanel = document.querySelector(".about-panel");
 const aboutCloseButton = document.querySelector("#about-close");
+const welcomeOverlay = document.querySelector("#welcome-overlay");
+const welcomePanel = document.querySelector(".welcome-panel");
+const welcomeCloseButton = document.querySelector("#welcome-close");
+const welcomeCountdown = document.querySelector("#welcome-countdown");
 
 const speciesSearch = document.querySelector("#species-search");
 const speciesList = document.querySelector("#species-list");
@@ -740,6 +744,65 @@ if (aboutOpenButton && aboutOverlay && aboutPanel && aboutCloseButton) {
       first.focus();
     }
   });
+}
+
+if (welcomeOverlay && welcomePanel && welcomeCloseButton && welcomeCountdown) {
+  const welcomeStorageKey = "arboretum-welcome-shown";
+  let welcomeWasShown = false;
+
+  try {
+    welcomeWasShown = window.localStorage.getItem(welcomeStorageKey) === "true";
+  } catch (error) {
+    console.warn("Impossible de vérifier le message de bienvenue mémorisé.", error);
+  }
+
+  if (!welcomeWasShown) {
+    try {
+      window.localStorage.setItem(welcomeStorageKey, "true");
+    } catch (error) {
+      console.warn("Impossible de mémoriser le message de bienvenue.", error);
+    }
+
+    const previouslyFocusedElement = document.activeElement;
+    let secondsRemaining = 7;
+    let welcomeTimer;
+
+    function closeWelcome() {
+      welcomeOverlay.hidden = true;
+      window.clearInterval(welcomeTimer);
+      if (
+        previouslyFocusedElement instanceof HTMLElement &&
+        previouslyFocusedElement !== document.body
+      ) {
+        previouslyFocusedElement.focus();
+      }
+    }
+
+    function updateWelcomeCountdown() {
+      secondsRemaining -= 1;
+      if (secondsRemaining <= 0) {
+        closeWelcome();
+        return;
+      }
+      welcomeCountdown.textContent = `Fermeture dans ${secondsRemaining} s`;
+    }
+
+    welcomeOverlay.hidden = false;
+    welcomeCloseButton.focus();
+    welcomeTimer = window.setInterval(updateWelcomeCountdown, 1000);
+    welcomeCloseButton.addEventListener("click", closeWelcome);
+
+    document.addEventListener("keydown", (event) => {
+      if (welcomeOverlay.hidden) return;
+
+      if (event.key === "Escape") {
+        closeWelcome();
+      } else if (event.key === "Tab") {
+        event.preventDefault();
+        welcomeCloseButton.focus();
+      }
+    });
+  }
 }
 
 speciesClear.addEventListener("click", () => {
