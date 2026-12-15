@@ -747,62 +747,45 @@ if (aboutOpenButton && aboutOverlay && aboutPanel && aboutCloseButton) {
 }
 
 if (welcomeOverlay && welcomePanel && welcomeCloseButton && welcomeCountdown) {
-  const welcomeStorageKey = "arboretum-welcome-shown";
-  let welcomeWasShown = false;
+  const previouslyFocusedElement = document.activeElement;
+  let secondsRemaining = 7;
+  let welcomeTimer;
 
-  try {
-    welcomeWasShown = window.localStorage.getItem(welcomeStorageKey) === "true";
-  } catch (error) {
-    console.warn("Impossible de vérifier le message de bienvenue mémorisé.", error);
+  function closeWelcome() {
+    welcomeOverlay.hidden = true;
+    window.clearInterval(welcomeTimer);
+    if (
+      previouslyFocusedElement instanceof HTMLElement &&
+      previouslyFocusedElement !== document.body
+    ) {
+      previouslyFocusedElement.focus();
+    }
   }
 
-  if (!welcomeWasShown) {
-    try {
-      window.localStorage.setItem(welcomeStorageKey, "true");
-    } catch (error) {
-      console.warn("Impossible de mémoriser le message de bienvenue.", error);
+  function updateWelcomeCountdown() {
+    secondsRemaining -= 1;
+    if (secondsRemaining <= 0) {
+      closeWelcome();
+      return;
     }
-
-    const previouslyFocusedElement = document.activeElement;
-    let secondsRemaining = 7;
-    let welcomeTimer;
-
-    function closeWelcome() {
-      welcomeOverlay.hidden = true;
-      window.clearInterval(welcomeTimer);
-      if (
-        previouslyFocusedElement instanceof HTMLElement &&
-        previouslyFocusedElement !== document.body
-      ) {
-        previouslyFocusedElement.focus();
-      }
-    }
-
-    function updateWelcomeCountdown() {
-      secondsRemaining -= 1;
-      if (secondsRemaining <= 0) {
-        closeWelcome();
-        return;
-      }
-      welcomeCountdown.textContent = `Fermeture dans ${secondsRemaining} s`;
-    }
-
-    welcomeOverlay.hidden = false;
-    welcomeCloseButton.focus();
-    welcomeTimer = window.setInterval(updateWelcomeCountdown, 1000);
-    welcomeCloseButton.addEventListener("click", closeWelcome);
-
-    document.addEventListener("keydown", (event) => {
-      if (welcomeOverlay.hidden) return;
-
-      if (event.key === "Escape") {
-        closeWelcome();
-      } else if (event.key === "Tab") {
-        event.preventDefault();
-        welcomeCloseButton.focus();
-      }
-    });
+    welcomeCountdown.textContent = `Fermeture dans ${secondsRemaining} s`;
   }
+
+  welcomeOverlay.hidden = false;
+  welcomeCloseButton.focus();
+  welcomeTimer = window.setInterval(updateWelcomeCountdown, 1000);
+  welcomeCloseButton.addEventListener("click", closeWelcome);
+
+  document.addEventListener("keydown", (event) => {
+    if (welcomeOverlay.hidden) return;
+
+    if (event.key === "Escape") {
+      closeWelcome();
+    } else if (event.key === "Tab") {
+      event.preventDefault();
+      welcomeCloseButton.focus();
+    }
+  });
 }
 
 speciesClear.addEventListener("click", () => {
