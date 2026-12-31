@@ -5,6 +5,7 @@ const PLANTS_URL = "./data/plants.geojson";
 const SPECIES_MENU_URL = "./data/especes-menu.json";
 const ORIGINS_MENU_URL = "./data/origines-menu.json";
 const FAMILIES_MENU_URL = "./data/familles-menu.json";
+const PHOTO_CATALOG_URL = "./data/photo-catalogue.json";
 const PLANT_LAYER_ID = "arboretum-plant-points";
 const PLANT_LABEL_LAYER_ID = "arboretum-plant-initials";
 const PLANT_RADIUS_STOPS = [
@@ -54,6 +55,8 @@ const filterDropdowns = [
 ];
 const plantPanel = document.querySelector("#plant-panel");
 const plantDetails = document.querySelector("#plant-details");
+const plantNameDetails = document.querySelector("#plant-name-details");
+const plantGallery = document.querySelector("#plant-gallery");
 const plantTitle = document.querySelector("#plant-title");
 const plantPanelClose = document.querySelector("#plant-panel-close");
 const aboutOpenButton = document.querySelector("#about-open");
@@ -89,6 +92,10 @@ let familiesMenu = [];
 let selectedFamilies = new Set();
 let remarkablePulseMarkers = [];
 let filterTouchDragPanWasEnabled = null;
+let photoCatalog = { taxa: {} };
+let lightboxState = null;
+
+const PHOTO_CATEGORIES = ["Arbre", "Feuille", "Fleur", "Fruit", "Écorce"];
 
 const map = new maplibregl.Map({
   container: "map",
@@ -137,7 +144,7 @@ function cleanValue(value) {
   return String(value).trim();
 }
 
-function addPlantField(label, value, extraClass = "") {
+function addPlantField(label, value, extraClass = "", target = plantDetails) {
   const clean = cleanValue(value);
   if (!clean) return;
 
@@ -153,11 +160,12 @@ function addPlantField(label, value, extraClass = "") {
   valueElement.textContent = clean;
 
   field.append(labelElement, valueElement);
-  plantDetails.append(field);
+  target.append(field);
 }
 
 function showPlant(properties = {}) {
   plantDetails.replaceChildren();
+  plantNameDetails.replaceChildren();
 
   const commonName = cleanValue(properties.nom_vernaculaire);
   const scientificName = cleanValue(properties.nom_latin);
@@ -172,7 +180,8 @@ function showPlant(properties = {}) {
     addPlantField(
       "Nom scientifique",
       scientificName,
-      "plant-field--scientific"
+      "plant-field--scientific",
+      plantNameDetails
     );
   }
 
@@ -189,7 +198,271 @@ function showPlant(properties = {}) {
 
   addPlantField("Origine", origine);
 
+  renderGallery(properties);
   plantPanel.hidden = false;
+}
+
+function normalizeTaxon(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function getTaxonKeys(properties) {
+  const genus = cleanValue(properties.genre);
+  const species = cleanValue(properties.espece);
+  const cultivar = cleanValue(properties.cultivar);
+  const variety = cleanValue(properties.variete);
+  const exact = cultivar || variety;
+  const keys = [];
+
+  if (genus && species && exact) {
+    keys.push(normalizeTaxon(`${genus} ${species} ${exact}`));
+  }
+  if (genus && species) {
+    keys.push(normalizeTaxon(`${genus} ${species}`));
+  }
+  if (genus) {
+    keys.push(normalizeTaxon(genus));
+  }
+
+  return [...new Set(keys)];
+}
+
+function getCategoryPhotos(properties, category) {
+  const taxa = photoCatalog.taxa ?? {};
+
+  for (const key of getTaxonKeys(properties)) {
+    const photos = taxa[key]?.[category];
+    if (Array.isArray(photos) && photos.length > 0) return photos.slice(0, 3);
+  }
+
+  return [];
+}
+
+function getAvailableCategories(properties) {
+  return PHOTO_CATEGORIES.filter(
+    (category) => getCategoryPhotos(properties, category).length > 0
+  );
+}
+
+function createPhotoCount(count) {
+  if (count < 2) return null;
+
+  const badge = document.createElement("span");
+  badge.className = "photo-count";
+  badge.setAttribute("aria-label", `${count} photos`);
+
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML =
+    '<path d="M4 7h3l1.2-2h7.6L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm8 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/>';
+
+  const text = document.createElement("span");
+  text.textContent = String(count);
+  badge.append(icon, text);
+  return badge;
+}
+
+function renderCredits(photo, target) {
+  target.replaceChildren();
+  const author = cleanValue(photo.author) || "Auteur inconnu";
+  const licence = cleanValue(photo.licence) || "Licence inconnue";
+  const sourceUrl = cleanValue(photo.sourceUrl);
+
+  target.append(document.createTextNode(`${author} — ${licence} — `));
+  if (sourceUrl) {
+    const link = document.createElement("a");
+    link.href = sourceUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "source";
+    target.append(link);
+  } else {
+    target.append(document.createTextNode("source indisponible"));
+  }
+}
+
+function openLightbox(properties, category, index) {
+  const photos = getCategoryPhotos(properties, category);
+  if (photos.length === 0) return;
+
+  lightboxState = { properties, category, index };
+  const overlay = document.createElement("div");
+  overlay.className = "photo-lightbox";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", `Photo ${category}`);
+
+  const frame = document.createElement("div");
+  frame.className = "photo-lightbox-frame";
+  const image = document.createElement("img");
+  image.className = "photo-lightbox-image";
+  image.alt = `${category} — ${cleanValue(properties.nom_latin) || "plante"}`;
+  const credits = document.createElement("div");
+  credits.className = "photo-lightbox-credits";
+  const close = document.createElement("button");
+  close.className = "photo-lightbox-close";
+  close.type = "button";
+  close.textContent = "×";
+  close.setAttribute("aria-label", "Fermer");
+  const previous = document.createElement("button");
+  previous.className = "photo-lightbox-arrow photo-lightbox-arrow--previous";
+  previous.type = "button";
+  previous.textContent = "‹";
+  previous.setAttribute("aria-label", "Photo précédente");
+  const next = document.createElement("button");
+  next.className = "photo-lightbox-arrow photo-lightbox-arrow--next";
+  next.type = "button";
+  next.textContent = "›";
+  next.setAttribute("aria-label", "Photo suivante");
+
+  function update() {
+    const state = lightboxState;
+    if (!state) return;
+    const current = getCategoryPhotos(state.properties, state.category);
+    state.index = (state.index + current.length) % current.length;
+    image.src = current[state.index].imageUrl;
+    renderCredits(current[state.index], credits);
+    const showArrows = current.length > 1;
+    previous.hidden = !showArrows;
+    next.hidden = !showArrows;
+  }
+
+  function closeLightbox() {
+    overlay.remove();
+    lightboxState = null;
+    document.removeEventListener("keydown", handleKey);
+  }
+
+  function handleKey(event) {
+    if (event.key === "Escape") closeLightbox();
+    if (event.key === "ArrowLeft") {
+      lightboxState.index -= 1;
+      update();
+    }
+    if (event.key === "ArrowRight") {
+      lightboxState.index += 1;
+      update();
+    }
+  }
+
+  close.addEventListener("click", closeLightbox);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) closeLightbox();
+  });
+  previous.addEventListener("click", () => {
+    lightboxState.index -= 1;
+    update();
+  });
+  next.addEventListener("click", () => {
+    lightboxState.index += 1;
+    update();
+  });
+  document.addEventListener("keydown", handleKey);
+
+  frame.append(image, previous, next, close, credits);
+  overlay.append(frame);
+  document.body.append(overlay);
+  update();
+  close.focus();
+}
+
+function renderGallery(properties) {
+  const available = getAvailableCategories(properties);
+  plantGallery.replaceChildren();
+  plantGallery.hidden = available.length === 0;
+  if (available.length === 0) return;
+
+  const defaultCategory = available.includes("Feuille")
+    ? "Feuille"
+    : available[0];
+  let currentCategory = defaultCategory;
+  let currentIndex = 0;
+
+  const mainButton = document.createElement("button");
+  mainButton.type = "button";
+  mainButton.className = "plant-gallery-main";
+  mainButton.setAttribute("aria-label", "Afficher la photo en grand");
+  const mainImage = document.createElement("img");
+  mainImage.className = "plant-gallery-main-image";
+  const mainCategory = document.createElement("span");
+  mainCategory.className = "plant-gallery-category";
+  const mainCount = document.createElement("span");
+  mainCount.className = "plant-gallery-count";
+  const credits = document.createElement("div");
+  credits.className = "plant-gallery-credits";
+  const thumbnails = document.createElement("div");
+  thumbnails.className = "plant-gallery-thumbnails";
+
+  function updateMain() {
+    const photos = getCategoryPhotos(properties, currentCategory);
+    const photo = photos[currentIndex];
+    mainImage.src = photo.imageUrl;
+    mainImage.alt = `${currentCategory} — ${cleanValue(properties.nom_latin) || "plante"}`;
+    mainCategory.textContent = currentCategory;
+    mainCount.replaceChildren();
+    const count = createPhotoCount(photos.length);
+    if (count) mainCount.append(count);
+    renderCredits(photo, credits);
+  }
+
+  mainButton.addEventListener("click", () => {
+    openLightbox(properties, currentCategory, currentIndex);
+  });
+  mainButton.append(mainImage, mainCategory, mainCount);
+
+  available.forEach((category) => {
+    const photos = getCategoryPhotos(properties, category);
+    const thumbButton = document.createElement("button");
+    thumbButton.type = "button";
+    thumbButton.className = "plant-gallery-thumbnail";
+    thumbButton.setAttribute("aria-label", `Afficher ${category}`);
+    const thumbImage = document.createElement("img");
+    thumbImage.src = photos[0].thumbUrl || photos[0].imageUrl;
+    thumbImage.alt = category;
+    const label = document.createElement("span");
+    label.className = "plant-gallery-thumbnail-label";
+    label.textContent = category;
+    const count = document.createElement("span");
+    count.className = "plant-gallery-thumbnail-count";
+    const photoCount = createPhotoCount(photos.length);
+    if (photoCount) count.append(photoCount);
+    thumbButton.append(thumbImage, label, count);
+    thumbButton.addEventListener("click", () => {
+      currentCategory = category;
+      currentIndex = 0;
+      updateMain();
+    });
+    thumbnails.append(thumbButton);
+  });
+
+  plantGallery.append(mainButton, credits, thumbnails);
+  updateMain();
+}
+
+async function loadPhotoCatalog() {
+  try {
+    const response = await fetch(PHOTO_CATALOG_URL);
+    if (!response.ok) {
+      throw new Error(`Impossible de charger photo-catalogue.json (HTTP ${response.status}).`);
+    }
+    const data = await response.json();
+    if (!data || typeof data.taxa !== "object") {
+      throw new Error("Le catalogue photo n'a pas le format attendu.");
+    }
+    photoCatalog = data;
+  } catch (error) {
+    console.error(error);
+    errorElement.textContent =
+      "Impossible de charger le catalogue photo local.";
+    errorElement.hidden = false;
+  }
 }
 
 function updateSpeciesSelectionSummary() {
@@ -890,6 +1163,7 @@ map.on("load", async () => {
     await loadSpeciesMenu();
     await loadOriginsMenu();
     await loadFamiliesMenu();
+    await loadPhotoCatalog();
 
     // Register interactions only after the plant layer exists.
     // One map click handler deals with both selecting a plant and closing the panel.

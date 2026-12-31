@@ -12,3 +12,7 @@ website/dev_server.py
 .RData
 .Ruserdata
 .Rproj.user/
+
+# Python cache
+__pycache__/
+*.pyc
